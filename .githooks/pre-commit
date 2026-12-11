@@ -1,0 +1,4 @@
+#!/bin/sh
+# Ligado pela subida (`npm run up` faz `git config core.hooksPath .githooks`).
+# Bloqueia o commit se a verificação falhar. Não use --no-verify.
+exec npm run --silent hook

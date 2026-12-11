@@ -1,0 +1,14 @@
+{
+  "name": "balcao",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "up": "node scripts/ambiente.mjs up",
+    "down": "node scripts/ambiente.mjs down",
+    "down:clean": "node scripts/ambiente.mjs down --clean",
+    "typecheck": "cd api && npx tsc --noEmit && cd ../web && npx tsc --noEmit",
+    "hook": "npm run --silent typecheck"
+  }
+}
