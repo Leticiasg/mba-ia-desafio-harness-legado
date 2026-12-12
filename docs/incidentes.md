@@ -12,4 +12,4 @@ Erros reais dos agentes durante a instalação do harness do Balcão. Cada entra
 
 - **O que aconteceu:** o agente escreveu a subida e só a testou com a máquina folgada. Com outros processos pesados rodando, a segunda `npm run up` seguida aplicou as migrations e quebrou logo depois, na seed, com `Can't reach database server`, embora o Postgres estivesse no ar. A URL do banco gerada pela subida não definia prazo de conexão, e o padrão do Prisma desistia cedo demais. Um proxy que atrasa a conexão em 8 segundos reproduziu o mesmo erro.
 - **Mudança no harness:** a URL que a subida gera em `scripts/ambiente.mjs` leva `connect_timeout=30`. Com o mesmo atraso de 8 segundos, a seed passa.
-- **Commit:** `PREENCHER`
+- **Commit:** `798f0a4`
