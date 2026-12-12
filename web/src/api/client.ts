@@ -1,6 +1,6 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+import { API_URL } from '../config/env'
 
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor(
     public status: number,
     public code: string,
@@ -8,6 +8,10 @@ export class ApiError extends Error {
   ) {
     super(message)
   }
+}
+
+export function errorMessage(err: unknown) {
+  return err instanceof Error ? err.message : String(err)
 }
 
 export function getToken() {

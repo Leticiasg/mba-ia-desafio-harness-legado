@@ -1,21 +1,21 @@
 import { apiFetch, getToken } from './client'
-import type { TicketCategory, TicketPriority, TicketStatus, TriageStatus } from '../../../api/src/domain/ticket'
+import { API_URL } from '../config/env'
 
-export type Ticket = {
+type Ticket = {
   id: string
   title: string
   description: string
-  status: TicketStatus
-  category: TicketCategory | null
-  priority: TicketPriority | null
-  triageStatus: TriageStatus
+  status: 'open' | 'in_progress' | 'resolved'
+  category: 'billing' | 'technical' | 'account' | 'other' | null
+  priority: 'low' | 'medium' | 'high' | 'urgent' | null
+  triageStatus: 'pending' | 'done' | 'failed'
   customerId: string
   assigneeId: string | null
   createdAt: string
   updatedAt: string
 }
 
-export type Reply = {
+type Reply = {
   id: string
   ticketId: string
   authorId: string
@@ -76,7 +76,7 @@ export function suggestReply(id: string) {
 export async function uploadAttachment(id: string, file: File) {
   const form = new FormData()
   form.append('file', file)
-  const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:4000'}/api/tickets/${id}/attachments`, {
+  const res = await fetch(`${API_URL}/api/tickets/${id}/attachments`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${getToken()}` },
     body: form,
