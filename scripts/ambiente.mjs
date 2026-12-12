@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Sobe e derruba uma cópia do Balcão (clone ou worktree) sem conflitar com outras cópias.
-// Uso: node scripts/ambiente.mjs up | down [--clean]
+// Uso: node scripts/ambiente.mjs up | down [--clean [--sim]]
 // Estado da cópia (portas, PIDs, logs, anexos) fica em .balcao/, ignorado pelo Git.
 import { spawn, spawnSync, execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
+import readline from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -233,7 +234,23 @@ Balcão no ar (cópia ${ID})
   Derrubar: npm run down`)
 }
 
+// Apagar dados nunca é silencioso: mostra o que some e espera a confirmação de uma pessoa.
+async function confirmaLimpeza() {
+  const anexos = fs.existsSync(UPLOADS) ? fs.readdirSync(UPLOADS).length : 0
+  console.log(`Isto apaga de vez os dados da cópia ${ID}:
+  Banco:   ${DB_NAME} (chamados, respostas e contas criadas)
+  Anexos:  ${anexos} arquivo(s) em ${UPLOADS}
+Para só parar e guardar os dados, use npm run down.`)
+  if (process.argv.includes('--sim')) return
+  if (!process.stdin.isTTY) fail('nada foi apagado. Sem terminal para confirmar: pergunte a quem usa esta cópia e, com o sim, rode npm run down:clean -- --sim')
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
+  const resposta = await rl.question(`Digite ${ID} para confirmar: `)
+  rl.close()
+  if (resposta.trim() !== ID) fail('confirmação não bate; nada foi apagado')
+}
+
 async function down(clean) {
+  if (clean) await confirmaLimpeza()
   const state = readState()
   for (const p of PROCS) {
     const pid = state.pids?.[p]
@@ -255,4 +272,4 @@ async function down(clean) {
 const [cmd, flag] = process.argv.slice(2)
 if (cmd === 'up') await up()
 else if (cmd === 'down') await down(flag === '--clean')
-else fail('uso: node scripts/ambiente.mjs up | down [--clean]')
+else fail('uso: node scripts/ambiente.mjs up | down [--clean [--sim]]')

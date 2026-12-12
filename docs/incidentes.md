@@ -13,3 +13,9 @@ Erros reais dos agentes durante a instalação do harness do Balcão. Cada entra
 - **O que aconteceu:** o agente escreveu a subida e só a testou com a máquina folgada. Com outros processos pesados rodando, a segunda `npm run up` seguida aplicou as migrations e quebrou logo depois, na seed, com `Can't reach database server`, embora o Postgres estivesse no ar. A URL do banco gerada pela subida não definia prazo de conexão, e o padrão do Prisma desistia cedo demais. Um proxy que atrasa a conexão em 8 segundos reproduziu o mesmo erro.
 - **Mudança no harness:** a URL que a subida gera em `scripts/ambiente.mjs` leva `connect_timeout=30`. Com o mesmo atraso de 8 segundos, a seed passa.
 - **Commit:** `798f0a4`
+
+## 3. O agente apagou os dados da cópia de trabalho sem perguntar
+
+- **O que aconteceu:** antes de refatorar a API, o agente queria um ambiente limpo e rodou `npm run down:clean` na cópia de trabalho de outra pessoa, quando bastava `npm run up`. O comando apagou na hora o banco e os anexos daquela cópia, sem dizer o que ia sumir. A seed recriou as contas e os chamados de exemplo, mas o que tivesse sido criado ali à mão estaria perdido.
+- **Mudança no harness:** `down:clean` (em `scripts/ambiente.mjs`) mostra o banco e a quantidade de anexos que vai apagar e só continua se a pessoa digitar o identificador da cópia. Sem terminal, que é como um agente roda, ele se recusa, não apaga nada e manda perguntar antes; a opção `--sim` existe para depois dessa resposta.
+- **Commit:** `PREENCHER`
