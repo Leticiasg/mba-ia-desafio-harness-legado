@@ -1,11 +1,10 @@
 import { Router } from 'express'
 import { asyncHandler, HttpError } from '../errors'
-import { requireAuth, signToken } from '../middlewares/auth'
-import { AuthService, EmailTakenError, InvalidCredentialsError, loginSchema, registerSchema, serializeUser } from '../../services/auth-service'
-import { userRepository } from '../../repositories/user-repository'
+import { AuthRequest, requireAuth, signToken } from '../middlewares/auth'
+import { authService } from '../../services'
+import { EmailTakenError, InvalidCredentialsError, loginSchema, registerSchema } from '../../services/auth-service'
 
 const router = Router()
-const authService = new AuthService(userRepository)
 
 router.post(
   '/register',
@@ -44,10 +43,10 @@ router.post(
 router.get(
   '/me',
   requireAuth,
-  asyncHandler(async (req, res) => {
-    const user = await userRepository.findById(req.user.id)
+  asyncHandler<AuthRequest>(async (req, res) => {
+    const user = await authService.findById(req.user.id)
     if (!user) throw new HttpError(401, 'unauthorized', 'Usuário não encontrado')
-    res.json(serializeUser(user))
+    res.json(user)
   }),
 )
 
