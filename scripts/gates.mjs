@@ -123,7 +123,7 @@ async function codigoMorto() {
 
 const gates = [
   ['tipos (G1)', tipos, true],
-  ['lint (G2, G5)', lint, true],
+  ['lint (G2, G5, G11, G12)', lint, true],
   ['testes (G3)', testes, false],
   ['imports (G4, G6, G7, G8, G9)', imports, true],
   ['código morto (G10)', codigoMorto, false],
