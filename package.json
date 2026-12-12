@@ -8,7 +8,14 @@
     "up": "node scripts/ambiente.mjs up",
     "down": "node scripts/ambiente.mjs down",
     "down:clean": "node scripts/ambiente.mjs down --clean",
-    "typecheck": "cd api && npx tsc --noEmit && cd ../web && npx tsc --noEmit",
-    "hook": "npm run --silent typecheck"
+    "hook": "node scripts/gates.mjs --hook",
+    "gates": "node scripts/gates.mjs"
+  },
+  "devDependencies": {
+    "dependency-cruiser": "^18.9.1",
+    "eslint": "^10.17.0",
+    "knip": "^6.55.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.75.0"
   }
 }

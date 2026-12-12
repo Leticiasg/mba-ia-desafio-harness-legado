@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["src/main.ts", "src/jobs/triage-worker.ts", "prisma/seed.ts", "{src,test}/**/*.test.ts"],
+  "project": ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
+  "includeEntryExports": true
+}
