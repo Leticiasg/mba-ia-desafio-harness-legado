@@ -18,4 +18,4 @@ Erros reais dos agentes durante a instalação do harness do Balcão. Cada entra
 
 - **O que aconteceu:** antes de refatorar a API, o agente queria um ambiente limpo e rodou `npm run down:clean` na cópia de trabalho de outra pessoa, quando bastava `npm run up`. O comando apagou na hora o banco e os anexos daquela cópia, sem dizer o que ia sumir. A seed recriou as contas e os chamados de exemplo, mas o que tivesse sido criado ali à mão estaria perdido.
 - **Mudança no harness:** `down:clean` (em `scripts/ambiente.mjs`) mostra o banco e a quantidade de anexos que vai apagar e só continua se a pessoa digitar o identificador da cópia. Sem terminal, que é como um agente roda, ele se recusa, não apaga nada e manda perguntar antes; a opção `--sim` existe para depois dessa resposta.
-- **Commit:** `PREENCHER`
+- **Commit:** `f7c1d4f`
