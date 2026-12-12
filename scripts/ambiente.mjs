@@ -110,7 +110,7 @@ function newer(a, b) {
 function install(dir) {
   const marker = path.join(dir, 'node_modules', '.package-lock.json')
   if (!newer(path.join(dir, 'package-lock.json'), marker)) return false
-  log(`instalando dependências em ${path.relative(ROOT, dir)}/ (npm ci)`)
+  log(`instalando dependências em ${path.relative(ROOT, dir) || '.'}/ (npm ci)`)
   run('npm', ['ci', '--no-audit', '--no-fund'], { cwd: dir })
   return true
 }
@@ -183,7 +183,8 @@ async function up() {
 
   const apiUrl = `http://localhost:${ports.api}`
   const webUrl = `http://localhost:${ports.web}`
-  const dbUrl = `postgresql://balcao:balcao@localhost:${ports.db}/${DB_NAME}`
+  // O padrão do Prisma é desistir em 5s, pouco para uma máquina ocupada.
+  const dbUrl = `postgresql://balcao:balcao@localhost:${ports.db}/${DB_NAME}?connect_timeout=30`
   const apiEnv = { DATABASE_URL: dbUrl, PORT: String(ports.api), UPLOAD_DIR: UPLOADS, WEB_ORIGIN: webUrl }
   writeEnvFile(path.join(API, '.env'), path.join(API, '.env.example'), apiEnv)
   writeEnvFile(path.join(WEB, '.env.local'), null, { VITE_API_URL: apiUrl })
@@ -191,6 +192,7 @@ async function up() {
   const env = { ...process.env, ...apiEnv, VITE_API_URL: apiUrl }
 
   installHook()
+  install(ROOT)
   const apiInstalled = install(API)
   install(WEB)
   const client = path.join(API, 'node_modules', '.prisma', 'client', 'index.js')
