@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Roda todos os gates, sem parar na primeira falha, e termina com uma linha por violação: `ID arquivo  detalhe`.
-// Uso: node scripts/gates.mjs [--hook]
-import { execFile, execFileSync } from 'node:child_process'
+// Uso: node scripts/gates.mjs [--hook]   (--hook: só tipos, lint e imports, para o commit ser rápido)
+import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -82,7 +82,22 @@ async function imports() {
   }
 }
 
+// O knip não acusa tipo exportado que só aparece na assinatura de outro export do mesmo arquivo.
+function tiposSoDoArquivo(pasta) {
+  const arquivos = fs
+    .readdirSync(path.join(ROOT, pasta, 'src'), { recursive: true })
+    .filter((f) => /\.[cm]?tsx?$/.test(f))
+    .map((f) => ({ nome: `${pasta}/src/${f.split(path.sep).join('/')}`, texto: fs.readFileSync(path.join(ROOT, pasta, 'src', f), 'utf8') }))
+  for (const { nome, texto } of arquivos) {
+    for (const [, tipo] of texto.matchAll(/^export (?:declare )?(?:type|interface) (\w+)/gm)) {
+      const usado = arquivos.some((a) => a.nome !== nome && new RegExp(`\\b${tipo}\\b`).test(a.texto))
+      if (!usado) anota('G10', nome, `tipo exportado sem uso: ${tipo}`)
+    }
+  }
+}
+
 async function codigoMorto() {
+  PASTAS.forEach(tiposSoDoArquivo)
   const tiposDeProblema = {
     files: 'arquivo sem uso',
     exports: 'export sem uso',
@@ -134,16 +149,10 @@ await Promise.all(
   }),
 )
 
-let linhas = violacoes
-if (HOOK) {
-  // shortcut: enquanto o legado ainda viola as regras, o hook só cobra os arquivos do commit (tipo vale para todos). Tirar quando a main passar em tudo.
-  const noCommit = execFileSync('git', ['diff', '--cached', '--name-only', '-z'], { cwd: ROOT, encoding: 'utf8' }).split('\0')
-  linhas = linhas.filter((v) => v.id === 'G1' || noCommit.includes(v.arquivo))
-}
 const ordem = new Intl.Collator('pt-BR', { numeric: true })
-const lista = [...new Set(linhas.map((v) => `${v.id} ${v.arquivo}  ${v.detalhe}`))].sort(ordem.compare)
+const lista = [...new Set(violacoes.map((v) => `${v.id} ${v.arquivo}  ${v.detalhe}`))].sort(ordem.compare)
 
 if (quebras.length) console.error(`\nFerramenta que não terminou:\n${quebras.join('\n')}`)
 if (lista.length) console.log(`\nViolações (${lista.length}):\n${lista.join('\n')}`)
 if (quebras.length || lista.length) process.exit(1)
-console.log(HOOK ? '\nHook passou (tipos no projeto todo; lint e imports nos arquivos do commit).' : '\nTodos os gates passaram.')
+console.log(HOOK ? '\nHook passou (tipos, lint e imports). Testes e código morto só em `npm run gates`.' : '\nTodos os gates passaram.')
