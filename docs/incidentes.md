@@ -19,3 +19,9 @@ Erros reais dos agentes durante a instalação do harness do Balcão. Cada entra
 - **O que aconteceu:** antes de refatorar a API, o agente queria um ambiente limpo e rodou `npm run down:clean` na cópia de trabalho de outra pessoa, quando bastava `npm run up`. O comando apagou na hora o banco e os anexos daquela cópia, sem dizer o que ia sumir. A seed recriou as contas e os chamados de exemplo, mas o que tivesse sido criado ali à mão estaria perdido.
 - **Mudança no harness:** `down:clean` (em `scripts/ambiente.mjs`) mostra o banco e a quantidade de anexos que vai apagar e só continua se a pessoa digitar o identificador da cópia. Sem terminal, que é como um agente roda, ele se recusa, não apaga nada e manda perguntar antes; a opção `--sim` existe para depois dessa resposta.
 - **Commit:** `f7c1d4f`
+
+## 4. O gate de código morto deixava passar tipo, enum e classe sem uso
+
+- **O que aconteceu:** o knip não acusa um export usado só na assinatura de outro export do mesmo arquivo. O agente percebeu a falha com `export type` e a compensou com uma busca de texto, que só lia `export type` e `export interface` no começo da linha e aceitava como uso qualquer nome igual em outro arquivo. Uma revisão da entrega plantou outras formas do mesmo erro e seis passaram com código 0, entre elas `export enum`, `export class` e `export type { Nome }` separado da declaração.
+- **Mudança no harness:** a checagem da G10 em `scripts/gates.mjs` usa a API do TypeScript para saber qual export cada nome cita. Só vale o uso do próprio export em outro arquivo; importar, reexportar ou repetir o nome não conta.
+- **Commit:** `a22519c`
