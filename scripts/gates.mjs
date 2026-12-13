@@ -82,22 +82,57 @@ async function imports() {
   }
 }
 
-// O knip não acusa tipo exportado que só aparece na assinatura de outro export do mesmo arquivo.
-function tiposSoDoArquivo(pasta) {
-  const arquivos = fs
-    .readdirSync(path.join(ROOT, pasta, 'src'), { recursive: true })
-    .filter((f) => /\.[cm]?tsx?$/.test(f))
-    .map((f) => ({ nome: `${pasta}/src/${f.split(path.sep).join('/')}`, texto: fs.readFileSync(path.join(ROOT, pasta, 'src', f), 'utf8') }))
-  for (const { nome, texto } of arquivos) {
-    for (const [, tipo] of texto.matchAll(/^export (?:declare )?(?:type|interface) (\w+)/gm)) {
-      const usado = arquivos.some((a) => a.nome !== nome && new RegExp(`\\b${tipo}\\b`).test(a.texto))
-      if (!usado) anota('G10', nome, `tipo exportado sem uso: ${tipo}`)
+// O knip não acusa export que só aparece na assinatura de outro export do mesmo arquivo, nem o marcado com @public.
+// Aqui cada nome é resolvido pelo TypeScript: só conta o uso do próprio export em outro arquivo, não um nome igual.
+function exportsSoDoArquivo(ts, pasta) {
+  const config = ts.getParsedCommandLineOfConfigFile(path.join(ROOT, pasta, 'tsconfig.json'), { noEmit: true }, {
+    ...ts.sys,
+    onUnRecoverableConfigFileDiagnostic: (d) => {
+      throw new Error(ts.flattenDiagnosticMessageText(d.messageText, ' '))
+    },
+  })
+  const programa = ts.createProgram(config.fileNames, config.options)
+  const checker = programa.getTypeChecker()
+  const arquivos = programa.getSourceFiles().filter((f) => !f.isDeclarationFile && !f.fileName.includes('/node_modules/'))
+  const original = (s) => (s && s.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(s) : s)
+  const exportsDe = (modulo) => checker.getExportsOfModule(modulo).map((s) => ({ nome: s.name, simbolo: original(s) }))
+
+  const usos = new Map() // símbolo exportado -> arquivos que o usam
+  const marca = (simbolo, arquivo) => simbolo && usos.set(simbolo, (usos.get(simbolo) ?? new Set()).add(arquivo))
+  for (const arquivo of arquivos) {
+    const visita = (no) => {
+      // Importar ou reexportar ainda não é usar.
+      if (ts.isImportClause(no) || ts.isImportEqualsDeclaration(no) || ts.isExportDeclaration(no)) return
+      const importDinamico =
+        (ts.isCallExpression(no) && no.expression.kind === ts.SyntaxKind.ImportKeyword && no.arguments[0]) ||
+        (ts.isImportTypeNode(no) && !no.qualifier && no.argument.literal)
+      if (ts.isIdentifier(no) || importDinamico) {
+        const simbolo = ts.isShorthandPropertyAssignment(no.parent)
+          ? checker.getShorthandAssignmentValueSymbol(no.parent)
+          : checker.getSymbolAtLocation(importDinamico || no)
+        const alvo = original(simbolo)
+        marca(alvo, arquivo)
+        // Módulo usado inteiro (`import * as m` passado adiante, `import()`, `typeof import()`): todo export dele pode estar em uso.
+        const soUmMembro = (ts.isPropertyAccessExpression(no.parent) && no.parent.expression === no) || (ts.isQualifiedName(no.parent) && no.parent.left === no)
+        if (alvo && alvo.flags & ts.SymbolFlags.ValueModule && !soUmMembro) exportsDe(alvo).forEach((e) => marca(e.simbolo, arquivo))
+      }
+      ts.forEachChild(no, visita)
+    }
+    ts.forEachChild(arquivo, visita)
+  }
+
+  const src = path.join(ROOT, pasta, 'src') + path.sep
+  for (const arquivo of arquivos.filter((f) => path.normalize(f.fileName).startsWith(src))) {
+    const modulo = checker.getSymbolAtLocation(arquivo)
+    for (const { nome, simbolo } of modulo ? exportsDe(modulo) : []) {
+      if (![...(usos.get(simbolo) ?? [])].some((f) => f !== arquivo)) anota('G10', relativo(arquivo.fileName), `export sem uso em outro arquivo: ${nome}`)
     }
   }
 }
 
 async function codigoMorto() {
-  PASTAS.forEach(tiposSoDoArquivo)
+  const { default: ts } = await import('typescript')
+  for (const pasta of PASTAS) exportsSoDoArquivo(ts, pasta)
   const tiposDeProblema = {
     files: 'arquivo sem uso',
     exports: 'export sem uso',

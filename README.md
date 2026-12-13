@@ -105,7 +105,7 @@ A IA roda em modo fake por padrão: classifica por palavras-chave e não usa cha
 | G7 | `openai` só em `api/src/integrations/` | dependency-cruiser |
 | G8 | `web/` não importa nada de `api/` | dependency-cruiser |
 | G9 | Sem import circular | dependency-cruiser |
-| G10 | Sem arquivo, export nem dependência sem uso | knip e uma checagem em `scripts/gates.mjs` |
+| G10 | Sem arquivo, export nem dependência sem uso | knip e uma checagem com a API do TypeScript em `scripts/gates.mjs` |
 | G11 | Endereço e porta só em `config/` (regra própria) | ESLint |
 | G12 | Um só cliente do Prisma, em `api/src/repositories/prisma.ts` (regra própria) | ESLint |
 
