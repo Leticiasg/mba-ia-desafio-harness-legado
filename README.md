@@ -1,41 +1,45 @@
 # Balcão
 
-Central de chamados. O cliente abre um chamado, uma IA define categoria e prioridade em segundo plano, o atendente assume, responde e resolve, e o admin acompanha as estatísticas.
+O Balcão é uma central de chamados. O cliente abre um chamado e uma IA define a categoria e a prioridade em segundo plano. Um atendente assume o chamado, responde e marca como resolvido. O admin tem uma página com as estatísticas.
 
-- `api/`: API em Express e Prisma, mais o worker de triagem, que roda em processo separado.
+O repositório está dividido assim:
+
+- `api/`: API em Express e Prisma. O worker que faz a triagem dos chamados também fica aqui, mas roda em um processo separado.
 - `web/`: front em React e Vite.
-- `blackbox/`: testes caixa-preta, o contrato da API.
-- `scripts/`: subida, derrubada e gates.
+- `blackbox/`: testes que chamam a API de fora e conferem se as respostas continuam as mesmas.
+- `scripts/`: scripts que sobem e derrubam o ambiente e rodam os gates (as verificações automáticas do código).
 
-O projeto parte deste [repositório base](https://github.com/devfullcycle/mba-ia-desafio-harness-legado), onde está o [enunciado](https://github.com/devfullcycle/mba-ia-desafio-harness-legado/blob/main/ENUNCIADO.md). Agentes de código começam pelo [AGENTS.md](AGENTS.md).
+Este projeto é um fork do [repositório base](https://github.com/devfullcycle/mba-ia-desafio-harness-legado) do desafio, que também tem o [enunciado](https://github.com/devfullcycle/mba-ia-desafio-harness-legado/blob/main/ENUNCIADO.md). As instruções para agentes de código estão no [AGENTS.md](AGENTS.md).
 
 ## Como rodar
 
 ### Pré-requisitos
 
 - Linux ou macOS
-- Docker no ar, com `docker compose`
+- Docker em execução, com `docker compose`
 - Git
 - Node.js 22 ou superior
 
 ### Subir
 
-Na raiz do projeto:
+Na raiz do projeto, rode:
 
 ```bash
 npm run up
 ```
 
-Esse comando instala as dependências, cria os arquivos `.env`, sobe o Postgres, aplica as migrations e a seed, inicia a API, o worker e o front e liga o hook do Git. Pode ser repetido sem derrubar antes: o que está no ar continua, e a seed não duplica nada.
+O comando instala as dependências, cria os arquivos `.env`, sobe o Postgres e aplica as migrations e a seed. Depois inicia a API, o worker e o front. Ele também configura o hook do Git que verifica o código antes de cada commit.
 
-No fim, a subida informa:
+O comando pode ser executado de novo com o ambiente já rodando. Os serviços continuam funcionando e os dados da seed não são duplicados.
 
-| Linha | O que é |
+Quando termina, o comando mostra no terminal:
+
+| Campo | Descrição |
 |---|---|
-| `API` | endereço da API desta cópia |
+| `API` | endereço da API |
 | `Front` | endereço para abrir no navegador |
-| `Banco` | URL do Postgres desta cópia |
-| `Anexos` | pasta dos arquivos enviados nesta cópia |
+| `Banco` | URL de conexão do Postgres |
+| `Anexos` | pasta onde ficam os arquivos enviados nos chamados |
 | `Logs` | pasta com `api.log`, `worker.log` e `web.log` |
 
 ### Derrubar
@@ -44,13 +48,13 @@ No fim, a subida informa:
 npm run down
 ```
 
-Para só o que esta cópia iniciou e guarda o banco e os anexos para a próxima subida. Para apagar também os dados:
+Os serviços param, mas o banco e os anexos continuam salvos para a próxima vez. Para apagar também os dados, use:
 
 ```bash
 npm run down:clean
 ```
 
-Ele mostra o que vai apagar e pede o identificador da cópia para confirmar.
+Esse comando mostra o que será apagado e só continua depois que o identificador da cópia, que aparece na tela, for digitado.
 
 ### Gates
 
@@ -58,9 +62,11 @@ Ele mostra o que vai apagar e pede o identificador da cópia para confirmar.
 npm run gates
 ```
 
-Precisa das dependências instaladas pela subida. Não precisa do banco.
+Os gates usam as dependências instaladas pelo `npm run up`, então rode esse comando pelo menos uma vez antes. O banco não precisa estar rodando.
 
 ### Duas cópias ao mesmo tempo
+
+Para trabalhar em duas versões do projeto em paralelo, crie uma worktree e suba o ambiente nela:
 
 ```bash
 git worktree add ../copia-b
@@ -68,11 +74,11 @@ cd ../copia-b
 npm run up
 ```
 
-A segunda cópia ganha portas, banco, pasta de anexos e worker próprios.
+A nova cópia usa outras portas, outro banco e outra pasta de anexos, e tem o próprio worker. Nada é compartilhado com a primeira.
 
 ### Testes caixa-preta
 
-Com a cópia no ar, troque `<API>` pelo endereço da linha `API` da subida:
+Esses testes precisam do ambiente rodando. Substitua `<API>` pelo endereço da API que o `npm run up` mostrou:
 
 ```bash
 cd blackbox
@@ -88,36 +94,38 @@ API_URL=<API> npm test
 | atendente | `agente@balcao.dev` | `Agente@123` |
 | cliente | `cliente@balcao.dev` | `Cliente@123` |
 
-A IA roda em modo fake por padrão: classifica por palavras-chave e não usa chave.
+Não é preciso ter uma chave da OpenAI para testar. Por padrão, a IA roda em modo fake e classifica os chamados por palavras-chave.
 
 ## Gates
 
-`npm run gates` roda todas as verificações, mesmo quando uma delas falha. A saída termina com uma linha por violação, com o ID da regra, o arquivo e o motivo, e o comando sai com erro se houver alguma.
+O `npm run gates` executa todas as verificações da tabela, mesmo que alguma falhe no caminho. Se encontrar problemas, ele termina com erro e mostra uma lista com a regra violada, o arquivo e o motivo.
+
+As regras G1 a G10 são do enunciado. A G11 e a G12 foram criadas neste projeto.
 
 | ID | Regra | Ferramenta |
 |---|---|---|
-| G1 | `api/` e `web/` compilam sem erro de tipo | TypeScript (`tsc --noEmit`) |
-| G2 | Lint sem erro nem aviso: sem `any`, sem variável sem uso, sem comentário de supressão | ESLint e typescript-eslint |
-| G3 | Os testes unitários da API passam | Vitest |
-| G4 | `api/src/http/` não acessa repositórios nem o Prisma | dependency-cruiser |
-| G5 | Variável de ambiente só em `api/src/config/` e `web/src/config/` | ESLint |
-| G6 | Serviço não importa Express nem nada de `api/src/http/`, nem só o tipo | dependency-cruiser e ESLint |
-| G7 | `openai` só em `api/src/integrations/` | dependency-cruiser |
-| G8 | `web/` não importa nada de `api/` | dependency-cruiser |
-| G9 | Sem import circular | dependency-cruiser |
-| G10 | Sem arquivo, export nem dependência sem uso | knip e uma checagem com a API do TypeScript em `scripts/gates.mjs` |
-| G11 | Endereço e porta só em `config/` (regra própria) | ESLint |
-| G12 | Um só cliente do Prisma, em `api/src/repositories/prisma.ts` (regra própria) | ESLint |
+| G1 | `api/` e `web/` não podem ter erros de tipo | TypeScript (`tsc --noEmit`) |
+| G2 | O lint não pode ter erros nem avisos. Ele acusa `any`, variáveis e imports sem uso e comentários que desligam regras | ESLint e typescript-eslint |
+| G3 | Os testes unitários da API precisam passar | Vitest |
+| G4 | O código de `api/src/http/` não pode importar o Prisma nem os repositórios | dependency-cruiser |
+| G5 | Variáveis de ambiente só podem ser lidas em `api/src/config/` e `web/src/config/` | ESLint |
+| G6 | Os serviços não podem importar o Express, o multer nem arquivos de `api/src/http/`, mesmo que seja só um tipo | dependency-cruiser e ESLint |
+| G7 | O pacote `openai` só pode ser importado em `api/src/integrations/` | dependency-cruiser |
+| G8 | O front não pode importar arquivos de `api/` | dependency-cruiser |
+| G9 | Não pode haver imports circulares | dependency-cruiser |
+| G10 | Não pode haver arquivos, exports ou dependências sem uso | knip e uma verificação com a API do TypeScript em `scripts/gates.mjs` |
+| G11 | Endereços e portas só podem aparecer nas pastas `config/` | ESLint |
+| G12 | Em `api/src/`, o cliente do Prisma só pode ser criado em `api/src/repositories/prisma.ts` | ESLint |
 
-As configurações estão em `eslint.config.mjs`, `.dependency-cruiser.cjs`, `api/knip.json` e `web/knip.config.js`.
+As regras são configuradas em `eslint.config.mjs`, `.dependency-cruiser.cjs`, `api/knip.json` e `web/knip.config.js`.
 
-O hook em `.githooks/pre-commit` roda tipos, lint e imports no projeto inteiro e bloqueia o commit quando algo falha. Testes e código morto ficam só no comando completo, para o commit não demorar.
+Antes de cada commit, o hook em `.githooks/pre-commit` verifica tipos, lint e imports no projeto inteiro. Se encontrar algum problema, o commit é bloqueado. Os testes e a busca por código sem uso ficam fora do hook para o commit não demorar.
 
 ### Exemplos das regras próprias
 
-Cada regra tem um arquivo de exemplo com a violação. Copie para o código, rode os gates, veja a falha e apague a cópia.
+A pasta `docs/regras-proprias/` tem um exemplo de código que viola a G11 e outro que viola a G12. Para ver cada regra funcionando, copie o exemplo para dentro do projeto, rode os gates e depois apague a cópia.
 
-**G11**, que deve listar `G11 web/src/utils/exemplo-g11.ts`:
+Na G11, o resultado deve incluir `G11 web/src/utils/exemplo-g11.ts`:
 
 ```bash
 cp docs/regras-proprias/G11-endereco-fixo.ts web/src/utils/exemplo-g11.ts
@@ -125,7 +133,7 @@ npm run gates
 rm web/src/utils/exemplo-g11.ts
 ```
 
-**G12**, que deve listar `G12 api/src/jobs/exemplo-g12.ts`:
+Na G12, deve incluir `G12 api/src/jobs/exemplo-g12.ts`:
 
 ```bash
 cp docs/regras-proprias/G12-cliente-prisma.ts api/src/jobs/exemplo-g12.ts
@@ -133,40 +141,46 @@ npm run gates
 rm api/src/jobs/exemplo-g12.ts
 ```
 
-O motivo de cada uma está em [docs/regras-proprias](docs/regras-proprias/README.md).
+Os motivos que levaram à criação das duas regras estão em [docs/regras-proprias](docs/regras-proprias/README.md).
 
 ## Decisões
 
 ### Isolamento das cópias
 
-- **Identidade:** cada cópia tem um identificador formado pelo nome da pasta e por um hash do caminho. Duas pastas com o mesmo nome não se confundem.
-- **Portas:** a subida parte de um deslocamento tirado do hash, testa se a porta está livre e grava a escolha em `.balcao/`, que o Git ignora. As próximas subidas usam as mesmas portas, se continuarem livres.
-- **Banco:** um Postgres por cópia, com projeto do Docker e volume próprios. Gasta mais memória que um Postgres compartilhado, mas derrubar uma cópia nunca mexe no banco da outra.
-- **Front e API:** a subida passa ao front o endereço da API da mesma cópia, e à API a origem do front que o CORS deve aceitar.
-- **Anexos:** ficam em `.balcao/uploads/`, dentro da cópia. Antes iam para uma pasta única em `/tmp`.
+Cada cópia do projeto recebe um identificador, formado pelo nome da pasta e por um hash do caminho. O hash evita conflito entre pastas que têm o mesmo nome.
+
+As portas também dependem desse hash: ele define o número inicial, e o script testa a partir dali até encontrar uma porta livre. As portas escolhidas ficam salvas em `.balcao/`, uma pasta ignorada pelo Git, e são usadas de novo nas próximas vezes se ainda estiverem livres.
+
+Cada cópia tem o próprio Postgres, em um projeto do Docker separado e com um volume só dela. Um Postgres compartilhado gastaria menos memória, mas com bancos separados dá para derrubar uma cópia sem afetar as outras.
+
+O `npm run up` informa ao front o endereço da API da mesma cópia e configura o CORS da API para aceitar esse front. Os anexos, que antes iam todos para uma pasta em `/tmp`, agora ficam em `.balcao/uploads/`, dentro de cada cópia.
 
 ### Correção das violações
 
-As regras vieram primeiro. A primeira rodada acusou 83 violações, e o código foi corrigido em grupos, com a suíte caixa-preta e a comparação de 60 respostas da API antes e depois da refatoração.
+Os gates foram configurados antes da refatoração. Na primeira execução, eles encontraram 83 violações, que foram corrigidas em etapas. Os testes caixa-preta e a comparação de 60 respostas, de antes e depois da refatoração, serviram para conferir se a API continuava igual.
 
-- As rotas deixaram de falar com o banco e com a OpenAI. Elas chamam serviços já montados em `api/src/services/index.ts`.
-- Os serviços deixaram de conhecer o Express. Eles lançam `DomainError`, e `api/src/http/errors.ts` escolhe o status HTTP.
-- A leitura de variáveis de ambiente foi para `config/`, na API e no front.
-- O front ganhou os próprios tipos, em vez de importar os da API.
-- O import circular entre notificações e chamados foi desfeito.
-- Os `any` viraram tipos, e o código e as dependências sem uso saíram.
+As principais mudanças foram:
 
-Nenhuma regra foi desligada por comentário, e nenhum arquivo de `api/src/` ou `web/src/` ficou fora da verificação.
+- As rotas acessavam o banco e a OpenAI diretamente. Agora chamam os serviços de `api/src/services/index.ts`.
+- Os serviços usavam tipos e erros da camada HTTP. Agora lançam um `DomainError`, e o status da resposta é definido em `api/src/http/errors.ts`.
+- As variáveis de ambiente eram lidas em vários arquivos. Essa leitura passou para as pastas `config/` da API e do front.
+- O front importava tipos da API e passou a ter os seus.
+- Havia um import circular entre os serviços de notificações e de chamados, que foi removido.
+- Os `any` foram substituídos por tipos específicos, e o código e as dependências sem uso foram apagados.
+
+Nenhuma violação foi ignorada com comentários no código, e os gates verificam todos os arquivos de `api/src/` e `web/src/`.
 
 ### Documentação para agentes
 
-O `CLAUDE.md` antigo citava comandos e pastas que não existiam, mandava usar `any` quando o tipo atrapalhasse e resolvia porta ocupada com `kill -9`. Ele foi trocado por um arquivo que só aponta para o `AGENTS.md`.
+O `CLAUDE.md` original tinha comandos e pastas que não existiam. Ele também recomendava usar `any` para contornar erros de tipo e `kill -9` para liberar portas ocupadas. Esse conteúdo foi removido, e o arquivo agora só direciona para o `AGENTS.md`.
 
-O `AGENTS.md` é um índice de até 60 linhas: ambiente, gates, contas, camadas e onde está o detalhe. O que uma ferramenta consegue cobrar virou gate ou script, porque instrução escrita pode ser esquecida.
+O `AGENTS.md` tem no máximo 60 linhas, com os comandos principais, as contas da seed, as regras de cada camada e os caminhos para o restante da documentação. Um agente pode ignorar ou esquecer uma instrução escrita, por isso as regras mais importantes também são verificadas pelos gates.
 
 ### Testes de integração
 
-Os testes de `api/test/integration/` continuam como estavam e não entram nos gates. Eles **apagam todas as tabelas** do banco em `DATABASE_URL_TEST`, e a subida não configura esse banco. Para rodar, use um banco separado no Postgres da cópia, trocando `<porta>` pela porta da linha `Banco`:
+Os testes de `api/test/integration/` não foram alterados e não fazem parte dos gates.
+
+**Atenção:** eles apagam os dados de todas as tabelas do banco definido em `DATABASE_URL_TEST`. Use um banco só para isso, que o `npm run up` não cria. Os comandos abaixo criam esse banco no Postgres da cópia e rodam os testes. Substitua `<porta>` pela porta que aparece na URL do banco:
 
 ```bash
 cd api
@@ -177,4 +191,4 @@ npm run test:integration
 
 ## Registro de incidentes
 
-Os erros que os agentes cometeram neste trabalho, e a mudança que impede cada um de se repetir, estão em [docs/incidentes.md](docs/incidentes.md).
+Durante o trabalho, os agentes cometeram alguns erros, como derrubar o banco de outro projeto da máquina. O arquivo [docs/incidentes.md](docs/incidentes.md) conta o que aconteceu em cada caso e o que mudou para evitar que se repita.
